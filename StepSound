@@ -1,0 +1,102 @@
+--!strict
+local RunService = game:GetService("RunService")
+
+local RunVelo, TimeRun = 25, 0.35
+local VeloNormal, TimeNormal = 16, 0.85
+
+local accumulator = 0
+local SoundIndex = 1
+
+local player = game:GetService("Players").LocalPlayer
+local character: Model
+local humanoid: Humanoid
+local leg: BasePart
+local soundPool: {Sound} = {}
+
+local params = RaycastParams.new()
+
+local IdDefault = script:WaitForChild("Default")
+local db = false
+
+local function SoundAction()
+	if not leg or not character or #soundPool == 0 or db then return end
+db = true
+
+	local ray = workspace:Raycast(leg.Position, Vector3.new(0, -3, 0), params)
+	if not ray or not ray.Material then return end
+
+	local SoundSector = script:FindFirstChild(ray.Material.Name) or IdDefault
+	if not SoundSector then return end
+
+	local soundValue = SoundSector:FindFirstChild(tostring(SoundIndex)) 
+	if not soundValue then return end
+
+	local activeSound = soundPool[SoundIndex]
+	if activeSound then
+		activeSound.SoundId = soundValue.Value
+		activeSound:Play()
+	
+		SoundIndex = (SoundIndex % #soundPool) + 1
+	end
+	
+	db = false
+end
+
+local function OnCharacterAdded(newCharacter: Model)
+	params.ExcludeInstances = {newCharacter}
+
+	character = newCharacter
+	humanoid = newCharacter:WaitForChild("Humanoid") :: Humanoid
+	leg = newCharacter:WaitForChild("LeftFoot", 3):: BasePart or newCharacter:WaitForChild("LegLeft", 3) ::BasePart
+	soundPool = {}
+
+	local rootPart = newCharacter:WaitForChild("HumanoidRootPart")
+	local OldSongs = rootPart:WaitForChild("Running", 3)
+
+if OldSongs then
+	for _, child in rootPart:GetChildren() do
+		if child:IsA("Sound") and not tonumber(child.Name) then
+			child:Destroy()
+		end
+	end
+	end
+
+	for i = 1, 3 do
+		local sound = rootPart:WaitForChild(tostring(i), 5) :: Sound?
+		if sound then
+			table.insert(soundPool, sound)
+		end
+	end
+end
+
+if player.Character then
+	OnCharacterAdded(player.Character)
+end
+player.CharacterAdded:Connect(OnCharacterAdded)
+
+return function ()
+	
+	task.defer(function()
+	RunService.Heartbeat:Connect(function(dt: number)
+		if not humanoid or not leg then return end
+
+		if humanoid.MoveDirection.Magnitude > 0 and humanoid:GetState() == Enum.HumanoidStateType.Running then
+			accumulator += dt
+
+			local currentSpeed = humanoid.WalkSpeed
+
+			if currentSpeed >= RunVelo and accumulator >= TimeRun then
+				accumulator = 0
+				SoundAction()
+			elseif currentSpeed <= VeloNormal and accumulator >= TimeNormal then
+				accumulator = 0
+				SoundAction()
+			end
+		else
+		
+			accumulator = 0
+		end
+	end)
+	end)
+
+end
