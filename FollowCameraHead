@@ -1,0 +1,42 @@
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+
+local head = character:WaitForChild("Head") :: BasePart
+local rootPart = character:WaitForChild("HumanoidRootPart") :: BasePart
+
+character.PrimaryPart = rootPart
+
+local torso = character:WaitForChild("Torso", 2) or character:WaitForChild("UpperTorso", 2)
+if not torso then return end
+
+local neck = torso:WaitForChild("Neck") :: Motor6D
+local cam = workspace.CurrentCamera
+
+local originalNeckC0 = neck.C0
+
+local maxLimit = math.rad(50)
+local minLimit = -maxLimit
+
+RunService.RenderStepped:Connect(function(deltaTime)
+	if not character or not character.Parent or not neck then return end
+
+	local cameraDirection = rootPart.CFrame:ToObjectSpace(cam.CFrame).LookVector
+
+	local angleX = math.asin(cameraDirection.Y)
+	local angleY = math.atan2(-cameraDirection.X, -cameraDirection.Z)
+
+	if cameraDirection.Z > 0 then
+		angleY = math.atan2(cameraDirection.X, cameraDirection.Z)
+		angleX = -angleX
+	end
+
+	local clampX = math.clamp(angleX, minLimit, maxLimit)
+	local clampY = math.clamp(angleY, minLimit, maxLimit)
+
+	local targetCFrame = originalNeckC0 * CFrame.Angles(-clampX, 0, clampY)
+
+	neck.C0 = neck.C0:Lerp(targetCFrame, math.min(1, deltaTime * 12))
+end)
