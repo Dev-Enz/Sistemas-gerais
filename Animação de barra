@@ -1,0 +1,132 @@
+local TweenService = game:GetService("TweenService")
+local player = game:GetService("Players").LocalPlayer
+local connect
+
+local SanidadeUI = player.PlayerGui:WaitForChild("SanidadeUI")
+local Backrgound = SanidadeUI:WaitForChild("Background")
+local frame = Backrgound:WaitForChild("Frame")
+local Face = frame:WaitForChild("Face")
+local Fundo = frame:WaitForChild("FundoImage")
+local borda = frame:WaitForChild("BordImage")
+
+local BarBackground = frame:WaitForChild("BarBackground")
+local Bar = BarBackground:WaitForChild("Bar")
+local CirculeBackground = frame:WaitForChild("CirculeBackground")
+local Circule = CirculeBackground:WaitForChild("Bar")
+
+local a = {
+	fund = {
+		[1] = "rbxassetid://96917619037367",
+		[2] = "rbxassetid://102127516873913",
+	},
+	bord = {
+		[1] = "rbxassetid://83519660387067",
+		[2] = "rbxassetid://108637122590735",
+	}
+}
+
+local Faces = {
+	[1] = "rbxassetid://101615364258394",
+	[2] = "rbxassetid://82204801094247",
+	[3] = "rbxassetid://87108656976185",
+	[4] = "rbxassetid://119213987045545",
+	[5] = "rbxassetid://122570464040725",
+	[6] = "rbxassetid://140480705000751"
+}
+
+local TweenBar
+local TweenCircule
+
+task.spawn(function()
+	local indexfd = 1
+	while true do
+		task.wait(0.8)
+		local idbord = a.bord[indexfd]
+		local idfund = a.fund[indexfd]
+
+		if not idbord or not idfund then continue end
+
+		Fundo.Image = idfund
+		borda.Image = idbord
+
+		indexfd = (indexfd % 2) + 1
+	end
+end)
+
+local tweenInfo = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local function updateUI(health: number, maxHealth: number)
+	local percentage = math.clamp(health / maxHealth, 0, 1)
+print(percentage)
+	
+	if percentage > 0.3 then
+		if TweenCircule then
+			TweenCircule:Cancel()
+			TweenCircule = nil
+		end
+		
+		Circule.Size = UDim2.fromScale(1, 1)
+		
+		
+		local barFactor = (percentage - 0.3) / 0.7
+
+		TweenBar = TweenService:Create(Bar, tweenInfo, {
+			Size = UDim2.fromScale(barFactor, 1)
+		})
+		
+		TweenBar:Play()
+	else
+		if TweenBar then
+			TweenBar:Cancel()
+			TweenBar = nil
+		end
+		Bar.Size = UDim2.fromScale(0, 1)
+
+	
+		local circleFactor = percentage / 0.3
+
+		TweenCircule = TweenService:Create(Circule, tweenInfo, {
+			Size = UDim2.fromScale(circleFactor, 1)
+		})
+	
+		TweenCircule:Play()
+	end
+end
+
+
+local function onCharacter(cha: Model)
+	local hum = cha:WaitForChild("Humanoid")
+	
+	if connect then
+		connect:Disconnect()
+		connect = nil
+	end
+
+connect = hum.HealthChanged:Connect(function(health)
+	
+	local index: number
+	if health >= 84 then
+		index = 1
+	else
+		index = 6 - math.floor(math.clamp(health, 0, 79.9) / 12)
+	end
+
+	index = math.clamp(index, 1, 6)
+	local newAssetId = Faces[index]
+
+	if Face.Image ~= newAssetId then
+		Face.Image = newAssetId
+	end
+
+	
+	updateUI(health, hum.MaxHealth)
+end)
+
+updateUI(100, hum.MaxHealth)
+end
+
+if player.Character then
+	onCharacter(player.Character)
+end
+
+player.CharacterAdded:Connect(onCharacter)
