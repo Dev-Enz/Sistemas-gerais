@@ -1,0 +1,47 @@
+local InputService = game:GetService("UserInputService")
+
+local LeftAnim = script:WaitForChild("Left")
+local RightAnim = script:WaitForChild("Right")
+
+local player = game:GetService("Players").LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character and character:WaitForChild("Humanoid")
+local animator:Animator = humanoid and humanoid:WaitForChild("Animator")
+
+local trackerLeft = animator:LoadAnimation(LeftAnim)
+local trackerRight = animator:LoadAnimation(RightAnim)
+
+trackerLeft.Looped = true
+trackerRight.Looped = true
+
+trackerLeft.Priority = Enum.AnimationPriority.Action
+trackerRight.Priority = Enum.AnimationPriority.Action2
+
+return function()
+	
+	InputService.InputBegan:Connect(function(input:InputObject)
+		if input.KeyCode == Enum.KeyCode.A and trackerLeft then
+		
+			trackerLeft:Play()
+			
+		elseif input.KeyCode == Enum.KeyCode.D and trackerRight then
+			
+			trackerRight:Play()
+		
+		end
+	end)
+	
+	InputService.InputEnded:Connect(function(input:InputObject)
+		if input.KeyCode == Enum.KeyCode.A and trackerLeft then
+			
+trackerLeft:Stop()
+
+		elseif input.KeyCode == Enum.KeyCode.D and trackerRight then
+		
+trackerRight:Stop()
+
+		end
+	end)
+end
+
+
