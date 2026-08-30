@@ -1,0 +1,117 @@
+local RunService = game:GetService("RunService")
+
+local player = game:GetService("Players").LocalPlayer
+local mouse = player:GetMouse()
+
+local character, rootPart, humanoid:Humanoid
+
+local DistanciaMax = 100
+local DistanciaMin = 10
+local MargemParede = 5.5
+
+local Velocidade = 30
+local Aceleracao = 3
+
+local InAction = false
+local CanUse = false
+local ConnectionRun
+
+local paramsRay = RaycastParams.new()
+
+player:GetAttributeChangedSignal("CanUseGancho"):Connect(function()
+	CanUse = player:GetAttribute("CanUseGancho")
+end)
+
+local function TakePlayerParts()
+	character = player.Character
+	rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart
+	humanoid = character and character:FindFirstChildWhichIsA("Humanoid")
+	
+	if not character then return end
+	paramsRay.ExcludeInstances = {character}
+end
+
+player.CharacterAdded:Connect(TakePlayerParts)
+
+local function BetweenValuesVelocity(x:number)
+	return math.clamp(x, 0, Velocidade)
+end
+
+local function DisconnectFunction()
+	if ConnectionRun then
+		ConnectionRun:Disconnect()
+		ConnectionRun = nil
+	end
+end
+
+local function GanchoAction()
+	if not character or not rootPart or not humanoid then return end
+
+	local target = mouse.Hit.Position
+	local VetorDistance = target - rootPart.Position
+	local TotalMagnitude = VetorDistance.Magnitude 
+
+	if TotalMagnitude > DistanciaMax or TotalMagnitude < DistanciaMin then return end
+
+	local DirecaoMovimento = VetorDistance.Unit
+	local VetorDoRaycast = DirecaoMovimento * (TotalMagnitude + 2)
+
+	local ray = workspace:Raycast(rootPart.Position, VetorDoRaycast, paramsRay)
+	if not ray or not ray.Instance then return end
+
+	humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+	rootPart.AssemblyLinearVelocity = Vector3.zero
+
+	local CurrentDistance = TotalMagnitude
+	local CurrentVelo = Velocidade*0.25
+	local StartingStop = false
+
+	ConnectionRun = RunService.Heartbeat:Connect(function(deltaTime)
+		if (not rootPart or not humanoid) then
+				 DisconnectFunction()
+			return
+		end
+
+		CurrentDistance = (target - rootPart.Position).Magnitude
+
+		if not StartingStop and CurrentVelo < Velocidade then
+			print("acelerando")
+			CurrentVelo = BetweenValuesVelocity(CurrentVelo+Aceleracao*(deltaTime*60))
+		end
+		
+		if (CurrentDistance / TotalMagnitude) <= 0.2 and CurrentVelo > 5 then
+			print("freando")
+			CurrentVelo = BetweenValuesVelocity(CurrentVelo-Aceleracao*(deltaTime*60))
+			StartingStop = true
+		end
+
+		if CurrentDistance <= MargemParede or (StartingStop and CurrentVelo <= 5) then
+			print("parando")
+			rootPart.AssemblyLinearVelocity = Vector3.zero
+			
+			task.defer(function()
+			task.wait(2)
+			humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+			
+			DisconnectFunction()
+			end)
+			return
+		end
+
+		local ForcaGravidadeCompensacao = Vector3.new(0, workspace.Gravity * deltaTime, 0)
+		rootPart.AssemblyLinearVelocity = (DirecaoMovimento * CurrentVelo) + ForcaGravidadeCompensacao
+	end)
+end
+
+return function (_, State:Enum.UserInputState)
+	if not CanUse or State == Enum.UserInputState.End or InAction then return end
+
+	if not character or not rootPart or not humanoid then
+		TakePlayerParts()
+	end
+	
+	InAction = true
+	GanchoAction()
+	task.wait(3)
+	InAction = false
+end
